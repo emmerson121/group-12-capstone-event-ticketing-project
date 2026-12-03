@@ -104,6 +104,9 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     updateTier: db.prepare(
       'UPDATE ticket_tiers SET name = ?, price_cents = ?, capacity = ?, sold = ? WHERE id = ?',
     ),
+    updateTierDetails: db.prepare(
+      'UPDATE ticket_tiers SET name = ?, price_cents = ?, capacity = ? WHERE id = ? AND sold <= ?',
+    ),
     listTiersForEvent: db.prepare('SELECT * FROM ticket_tiers WHERE event_id = ? ORDER BY rowid'),
 
     // THE OVERSELLING FIX. Checking for room and taking the seats happen in one
@@ -154,9 +157,20 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     updateWaitlistEntry: db.prepare(
       `UPDATE waitlist_entries SET status = ?, offer_expires_at = ? WHERE id = ?`,
     ),
+    claimWaitlistOffer: db.prepare(
+      `UPDATE waitlist_entries SET status = 'accepted', offer_expires_at = NULL
+       WHERE id = ? AND status = 'offered' AND offer_expires_at > ?`,
+    ),
+    expireWaitlistOffer: db.prepare(
+      `UPDATE waitlist_entries SET status = 'expired', offer_expires_at = NULL
+       WHERE id = ? AND status = 'offered' AND offer_expires_at <= ?`,
+    ),
     findWaitlistEntryById: db.prepare('SELECT * FROM waitlist_entries WHERE id = ?'),
     listExpiredWaitlistOffers: db.prepare(
       `SELECT * FROM waitlist_entries WHERE status = 'offered' AND offer_expires_at <= ?`,
+    ),
+    cancelPendingBooking: db.prepare(
+      `UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE reference = ? AND status = 'pending'`,
     ),
   };
 
@@ -214,6 +228,17 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     async updateTier(tier) {
       sql.updateTier.run(tier.name, tier.priceCents, tier.capacity, tier.sold, tier.id);
       return findTier(tier.id);
+    },
+        // Changes only name, price and seats. Refuses (false) if the new seat count is below what is already sold.
+    async updateTierDetails(tierId, { name, priceCents, capacity }) {
+      return sql.updateTierDetails.run(name, priceCents, capacity, tierId, capacity).changes === 1;
+    },
+        // true only for the one request that wins the claim
+    async claimWaitlistOffer(entryId, nowIso) {
+      return sql.claimWaitlistOffer.run(entryId, nowIso).changes === 1;
+    },
+    async expireWaitlistOffer(entryId, nowIso) {
+      return sql.expireWaitlistOffer.run(entryId, nowIso).changes === 1;
     },
     async listTiersForEvent(eventId) {
       return sql.listTiersForEvent.all(eventId).map(toTier);
@@ -306,6 +331,10 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     },
     async listExpiredWaitlistOffers(nowIso) {
       return sql.listExpiredWaitlistOffers.all(nowIso).map(toWaitlistEntry);
+    },
+        // true only for the one request that actually cancels it
+    async cancelPendingBooking(reference, cancelledAt) {
+      return sql.cancelPendingBooking.run(cancelledAt, reference).changes === 1;
     },
 
     close() {

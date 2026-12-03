@@ -100,8 +100,26 @@ export function createMemoryRepository() {
       bookings.set(reference, { ...booking, status: 'checked_in', checkedInAt });
       return true;
     },
+      async claimWaitlistOffer(entryId, nowIso) {
+      const entry = waitlistEntries.get(entryId);
+      if (!entry || entry.status !== 'offered' || !(entry.offerExpiresAt > nowIso)) return false;
+      waitlistEntries.set(entryId, { ...entry, status: 'accepted', offerExpiresAt: null });
+      return true;
+    },
+    async expireWaitlistOffer(entryId, nowIso) {
+      const entry = waitlistEntries.get(entryId);
+      if (!entry || entry.status !== 'offered' || entry.offerExpiresAt > nowIso) return false;
+      waitlistEntries.set(entryId, { ...entry, status: 'expired', offerExpiresAt: null });
+      return true;
+    },
     async listPendingBookings() {
       return [...bookings.values()].filter((booking) => booking.status === 'pending').map(copy);
+    },
+    async cancelPendingBooking(reference, cancelledAt) {
+      const booking = bookings.get(reference);
+      if (!booking || booking.status !== 'pending') return false;
+      bookings.set(reference, { ...booking, status: 'cancelled', cancelledAt });
+      return true;
     },
     async insertWaitlistEntry(entry) {
       const existing = [...waitlistEntries.values()].find(

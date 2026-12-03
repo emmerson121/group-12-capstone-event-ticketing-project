@@ -3,6 +3,11 @@ import { Link as RouterLink } from 'react-router-dom';
 import {
   Alert,
   Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
   FormControl,
   FormControlLabel,
   FormLabel,
@@ -12,6 +17,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { pay } from '../api/api.js';
 import { useCountdown } from '../hooks/useCountdown.js';
 import { formatCountdown, formatMoney } from '../lib/format.js';
@@ -21,6 +27,10 @@ export default function Checkout({ booking, event, onRestart }) {
   const [paid, setPaid] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  // Controls the success modal. It only opens after a successful payment.
+  const [showSuccess, setShowSuccess] = useState(false);
+
   const seconds = useCountdown(booking.holdUntil);
   const expired = seconds === 0;
   const tier = event.tiers.find((t) => t.id === booking.tierId);
@@ -30,35 +40,85 @@ export default function Checkout({ booking, event, onRestart }) {
     setBusy(true);
     setError('');
     try {
-      setPaid(await pay(booking.reference, token));
+      const result = await pay(booking.reference, token);
+      setPaid(result);
+      // Payment succeeded: open the success modal before the ticket details show
+      setShowSuccess(true);
     } catch (err) {
       // A declined card keeps the booking pending, so the user can try again.
+      // The modal is NOT opened here.
       setError(err.status === 402 ? 'Card declined. Choose another card or try again.' : err.message);
       setBusy(false);
     }
   }
 
+  // Success modal: white background, green tick next to "Success".
+  // The ticket ID is the booking reference returned by the payment.
+  const successDialog = (
+    <Dialog
+      open={showSuccess}
+      onClose={() => setShowSuccess(false)} // backdrop click or Esc also reveals the details
+      aria-labelledby="booking-success-title"
+      aria-describedby="booking-success-description"
+      fullWidth
+      maxWidth="xs"
+      slotProps={{
+        paper: { sx: { bgcolor: '#fff', color: 'text.primary', borderRadius: 3, p: 1 } },
+      }}
+    >
+      <DialogTitle
+        id="booking-success-title"
+        sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, fontWeight: 700 }}
+      >
+        Success
+        <CheckCircleIcon sx={{ color: '#2e7d32', fontSize: 32 }} />
+      </DialogTitle>
+
+      <DialogContent sx={{ textAlign: 'center' }}>
+        <DialogContentText id="booking-success-description" sx={{ color: 'text.primary' }}>
+          Event ticket booked successfully
+        </DialogContentText>
+      </DialogContent>
+
+      <DialogActions sx={{ justifyContent: 'center', pb: 2 }}>
+        {/* Button carries the ticket ID; clicking it closes the modal,
+            which reveals the full ticket details below */}
+        <Button onClick={() => setShowSuccess(false)} variant="contained" color="success" autoFocus>
+          View ticket details{paid?.reference ? ` (ID: ${paid.reference})` : ''}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+
   if (paid) {
     return (
-      <Stack spacing={2} sx={{ maxWidth: 560 }}>
-        <Alert severity="success">
-          Booking confirmed. Your reference is <strong>{paid.reference}</strong>.
-        </Alert>
-        <Typography>
-          {paid.quantity} × {tier.name} for {event.title}. Paid {formatMoney(paid.amountCents)}.
-        </Typography>
-        <Stack direction="row" spacing={2}>
-          <Button component={RouterLink} to="/tickets" variant="contained">
-            My tickets
-          </Button>
-          <Button component={RouterLink} to="/" variant="outlined">
-            Back to events
-          </Button>
-        </Stack>
-      </Stack>
+      <>
+        {successDialog}
+
+        {/* Hide the ticket details while the modal is open; show them once it is closed */}
+        {!showSuccess && (
+          <Stack spacing={2} sx={{ maxWidth: 560 }}>
+            <Alert severity="success">
+              Booking confirmed. Your reference is <strong>{paid.reference}</strong>.
+            </Alert>
+            <Typography>
+              {paid.quantity} × {tier.name} for {event.title}. Paid {formatMoney(paid.amountCents)}.
+            </Typography>
+            <Stack direction="row" spacing={2}>
+              <Button component={RouterLink} to="/tickets" variant="contained">
+                My tickets
+              </Button>
+              <Button component={RouterLink} to="/" variant="outlined">
+                Back to events
+              </Button>
+            </Stack>
+          </Stack>
+        )}
+      </>
     );
   }
 
+  // Not paid yet: checkout form with the test card options (unchanged)
   return (
     <Paper variant="outlined" component="form" onSubmit={handlePay} sx={{ p: 3, maxWidth: 560 }}>
       <Stack spacing={3}>

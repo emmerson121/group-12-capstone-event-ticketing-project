@@ -23,7 +23,7 @@ function requireObject(input) {
   return input;
 }
 
-export function createEventService({ repository, imageStorage }) {
+export function createEventService({ repository, imageStorage, now = () => new Date() }) {
   async function getEvent(eventId) {
     const event = await repository.findEvent(eventId);
     if (!event) throw new DomainError('NOT_FOUND', 'Event not found');
@@ -99,6 +99,61 @@ export function createEventService({ repository, imageStorage }) {
     async unpublishEvent(actorId, eventId) {
       const event = await getOwnEvent(requireActor(actorId), eventId);
       return withTiers(await repository.updateEvent({ ...event, status: 'draft' }));
+    },
+
+        // Edit an event's details. Allowed for drafts and published events,
+    // but only by the organizer and only before the event starts.
+    async updateEvent(actorId, eventId, input) {
+      const event = await getOwnEvent(requireActor(actorId), eventId);
+      if (new Date(event.startsAt) <= now()) {
+        throw new DomainError('INVALID_STATE', 'This event has already started and can no longer be edited');
+      }
+      const { title, city, venue, startsAt } = requireObject(input);
+      const newStart = requireDate(startsAt === undefined ? event.startsAt : startsAt, 'startsAt');
+      if (new Date(newStart) <= now()) {
+        throw new DomainError('VALIDATION', 'The start time must be in the future');
+      }
+      return withTiers(
+        await repository.updateEvent({
+          ...event,
+          title: requireText(title === undefined ? event.title : title, 'title'),
+          city: requireText(city === undefined ? event.city : city, 'city'),
+          venue: venue === undefined ? event.venue : String(venue).trim(),
+          startsAt: newStart,
+        }),
+      );
+    },
+
+        // Edit a ticket tier. Only the organizer, only before the event starts,
+    // and seats can never drop below the number already sold.
+    async updateTier(actorId, eventId, tierId, input) {
+      const event = await getOwnEvent(requireActor(actorId), eventId);
+      if (new Date(event.startsAt) <= now()) {
+        throw new DomainError('INVALID_STATE', 'This event has already started and its tiers can no longer be edited');
+      }
+      const tier = await repository.findTier(tierId);
+      if (!tier || tier.eventId !== eventId) throw new DomainError('NOT_FOUND', 'Tier not found');
+      const { name, priceCents, capacity } = requireObject(input);
+      const newCapacity = requireWholeNumber(capacity === undefined ? tier.capacity : capacity, 'capacity', 1);
+      if (newCapacity < tier.sold) {
+        throw new DomainError('INVALID_STATE', `Seats cannot be fewer than the ${tier.sold} already sold`);
+      }
+      // const saved = await repository.updateTier({
+      //   ...tier,
+      //   name: requireText(name === undefined ? tier.name : name, 'name'),
+      //   priceCents: requireWholeNumber(priceCents === undefined ? tier.priceCents : priceCents, 'priceCents', 0),
+      //   capacity: newCapacity,
+      // });
+
+      const ok = await repository.updateTierDetails(tierId, {
+        name: requireText(name === undefined ? tier.name : name, 'name'),
+        priceCents: requireWholeNumber(priceCents === undefined ? tier.priceCents : priceCents, 'priceCents', 0),
+        capacity: newCapacity,
+      });
+      if (!ok) throw new DomainError('INVALID_STATE', 'Seats cannot be fewer than the tickets already sold');
+      const saved = await repository.findTier(tierId);
+      return { ...saved, seatsLeft: saved.capacity - saved.sold };
+      return { ...saved, seatsLeft: saved.capacity - saved.sold };
     },
 
     // Drafts are only visible to their organizer. To anyone else they do not exist.

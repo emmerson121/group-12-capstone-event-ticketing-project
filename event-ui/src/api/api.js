@@ -46,6 +46,11 @@ function withHold(booking) {
   return { ...booking, holdUntil: booking.holdUntil ?? new Date(created + HOLD_SECONDS * 1000).toISOString() };
 }
 
+// ---- organizer ----
+export function updateEvent(eventId, { title, city, venue, startsAt }) {
+  return request(`/api/events/${encodeURIComponent(eventId)}`, { method: 'PATCH', body: { title, city, venue, startsAt } });
+}
+
 // ---- accounts ----
 
 // POST /api/auth/signup -> { token, user }
@@ -140,6 +145,10 @@ export function uploadEventImage(eventId, image) {
 
 export function addTier(eventId, { name, priceCents, capacity }) {
   return request(`/api/events/${encodeURIComponent(eventId)}/tiers`, { method: 'POST', body: { name, priceCents, capacity } });
+}
+
+export function updateTier(eventId, tierId, { name, priceCents, capacity }) {
+  return request(`/api/events/${encodeURIComponent(eventId)}/tiers/${encodeURIComponent(tierId)}`, { method: 'PATCH', body: { name, priceCents, capacity } });
 }
 
 export function publishEvent(eventId) {

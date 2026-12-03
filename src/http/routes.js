@@ -84,6 +84,11 @@ export function registerApiRoutes(router, { eventService, bookingService, authSe
     body: await eventService.addTier(requireRole(request, 'organizer').id, params.id, body),
   }));
 
+  router.patch('/api/events/:id/tiers/:tierId', async ({ request, params, body }) => ({
+    status: 200,
+    body: await eventService.updateTier(requireRole(request, 'organizer').id, params.id, params.tierId, body),
+  }));
+
   router.post('/api/events/:id/publish', async ({ request, params }) => ({
     status: 200,
     body: await eventService.publishEvent(requireRole(request, 'organizer').id, params.id),
@@ -92,6 +97,12 @@ export function registerApiRoutes(router, { eventService, bookingService, authSe
   router.post('/api/events/:id/unpublish', async ({ request, params }) => ({
     status: 200,
     body: await eventService.unpublishEvent(requireRole(request, 'organizer').id, params.id),
+  }));
+
+    // Edit an event's details. The service decides who may edit and when.
+  router.patch('/api/events/:id', async ({ request, params, body }) => ({
+    status: 200,
+    body: await eventService.updateEvent(requireRole(request, 'organizer').id, params.id, body),
   }));
 
   // --- Bookings: attendees only, and only their own ---

@@ -3,20 +3,19 @@ export function createMaintenance({ repository, waitlistService, now = () => new
     async run() {
       const current = now();
       const cutoff = new Date(current.getTime() - holdSeconds * 1000).toISOString();
-      const pending = await repository.listPendingBookings();
-      for (const booking of pending) {
-        if (booking.createdAt <= cutoff) {
+      let releasedPending = 0;
+      for (const booking of await repository.listPendingBookings()) {
+        if (booking.createdAt > cutoff) continue;
+
+        // Only the request that actually cancels the booking frees its seats.
+        if (await repository.cancelPendingBooking(booking.reference, current.toISOString())) {
           await repository.releaseSeats(booking.tierId, booking.quantity);
-          await repository.updateBooking({
-            ...booking,
-            status: 'cancelled',
-            cancelledAt: current.toISOString(),
-          });
           await waitlistService.offerNext(booking.tierId);
+          releasedPending += 1;
         }
       }
       await waitlistService.expireOffers();
-      return { releasedPending: pending.filter((booking) => booking.createdAt <= cutoff).length };
+      return { releasedPending };
     },
   };
 }

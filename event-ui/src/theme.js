@@ -5,7 +5,7 @@ export const theme = createTheme({
   palette: {
     primary: { main: '#0B7A41', dark: '#075a30', light: '#e5f3e9', contrastText: '#ffffff' },
     secondary: { main: '#d66b50', dark: '#ad4d36', light: '#fff0e9' },
-    background: { default: '#f4f6f3', paper: '#ffffff' },
+    background: { default: 'linear-gradient(71deg, #fff, #fff, #cbcdd5)', paper: ' #fff' },
     text: { primary: '#17251d', secondary: '#68766e' },
     divider: '#e3e9e4',
   },
@@ -18,12 +18,12 @@ export const theme = createTheme({
     h4: { fontWeight: 800, letterSpacing: '-.03em' },
     h5: { fontWeight: 750, letterSpacing: '-.02em' },
     h6: { fontWeight: 720, letterSpacing: '-.015em' },
-    button: { letterSpacing: '.005em' },
+    button: { letterSpacing: '.005em',  },
   },
   components: {
     MuiCssBaseline: {
       styleOverrides: {
-        body: { minHeight: '100vh', backgroundImage: 'linear-gradient(180deg, #f8faf8 0%, #f1f5f1 100%)' },
+        body: { minHeight: '100vh', backgroundImage: 'linear-gradient(71deg, #fff, #fff, #cbcdd5)' },
         '::selection': { backgroundColor: '#b8e4c6', color: '#123d25' },
       },
     },
@@ -43,6 +43,9 @@ export const theme = createTheme({
       defaultProps: { disableElevation: true },
       styleOverrides: {
         root: {
+          width: 'fit-content',
+          backgroundColor: '#fff',
+          color: '#0B7A41',
           minHeight: 40,
           borderRadius: 11,
           paddingInline: 16,
@@ -61,7 +64,7 @@ export const theme = createTheme({
           borderWidth: 1.5,
           '&:hover': { borderWidth: 1.5, backgroundColor: '#edf6ef', transform: 'translateY(-1px)' },
         },
-        text: { '&:hover': { backgroundColor: 'rgba(11,122,65,.08)' } },
+        text: { '&:hover': { backgroundColor: 'rgba(11,122,65,.08)', color: '#fff' } },
         sizeLarge: { minHeight: 48, borderRadius: 13, paddingInline: 22, fontSize: '1rem' },
       },
     },

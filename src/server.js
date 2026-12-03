@@ -36,8 +36,8 @@ export function createTicketingServer({
   frontendDirectory,
 } = {}) {
   validateTicketSecret(ticketSecret, authSecret);
-  const eventService = createEventService({ repository, imageStorage });
   const waitlistService = createWaitlistService({ repository });
+  const eventService = createEventService({ repository, imageStorage, waitlistService });
   const bookingService = createBookingService({ repository, paymentGateway, ticketSecret, waitlistService });
   const authService = createAuthService({ repository, authSecret });
   const checkinService = createCheckinService({ repository, ticketSecret });
@@ -74,7 +74,6 @@ export function startServer(port = PORT, databasePath = DATABASE_PATH) {
   process.once('SIGTERM', shutDown);
   return server;
 }
-
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   startServer();
 }

@@ -187,6 +187,23 @@ export const openApiDocument = {
         parameters: [eventIdParam],
         responses: { 200: { description: 'The event and its tiers.', ...json(ref('EventDetail')) }, 404: errors.notFound },
       },
+        patch: {
+        tags: ['Events'],
+        summary: 'Edit an event',
+        description: 'Only the organizer of the event can edit its title, city, venue and start time, and only before the event starts. Works on drafts and published events.',
+        operationId: 'updateEvent',
+        security: asUser,
+        parameters: [eventIdParam],
+        requestBody: { required: true, ...json(ref('NewEvent')) },
+        responses: {
+          200: { description: 'The updated event.', ...json(ref('EventDetail')) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The event has already started.', ['INVALID_STATE']),
+        },
+      },
     },
     '/api/events/{id}/image': {
       post: {
@@ -222,6 +239,25 @@ export const openApiDocument = {
           401: errors.unauthenticated,
           403: errors.forbidden,
           404: errors.notFound,
+        },
+      },
+    },
+    '/api/events/{id}/tiers/{tierId}': {
+      patch: {
+        tags: ['Events'],
+        summary: 'Edit a ticket tier',
+        description: 'Only the organizer of the event can edit a tier, and only before the event starts. Seats cannot go below the number already sold.',
+        operationId: 'updateTier',
+        security: asUser,
+        parameters: [eventIdParam, { name: 'tierId', in: 'path', required: true, description: 'Tier id', schema: { type: 'string' } }],
+        requestBody: { required: true, ...json(ref('NewTier')) },
+        responses: {
+          200: { description: 'The updated tier.', ...json(ref('Tier')) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The event has started, or seats are below the number sold.', ['INVALID_STATE']),
         },
       },
     },
@@ -392,6 +428,7 @@ export const openApiDocument = {
         },
       },
     },
+    
   },
   components: {
     securitySchemes: {

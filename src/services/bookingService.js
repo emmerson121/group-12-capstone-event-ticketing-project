@@ -56,6 +56,7 @@ export function createBookingService({ repository, paymentGateway, ticketSecret,
 
       // One atomic step decides who gets the seats. No check before it: a check
       // here would read a number that may already be out of date.
+      const reference = await uniqueReference();
       if (!(await repository.reserveSeats(tierId, quantity))) {
         // Read again only to say how many seats are left in the message.
         throw soldOutError((await repository.findTier(tierId)) ?? tier);
@@ -63,7 +64,7 @@ export function createBookingService({ repository, paymentGateway, ticketSecret,
 
       const booking = {
         id: newId(),
-        reference: await uniqueReference(),
+        reference,
         userId,
         eventId: event.id,
         tierId,
@@ -138,11 +139,23 @@ export function createBookingService({ repository, paymentGateway, ticketSecret,
 
     async cancel(actorId, reference) {
       const booking = await getOwnBooking(requireActor(actorId), reference);
-      if (booking.status === 'pending') {
+      // if (booking.status === 'pending') {
+      //   assertTransition(booking.status, 'cancelled');
+      //   await repository.releaseSeats(booking.tierId, booking.quantity);
+      //   const cancelled = { ...booking, status: 'cancelled', cancelledAt: now().toISOString() };
+      //   const result = toPublicBooking(await repository.updateBooking(cancelled));
+      //   if (waitlistService) await waitlistService.offerNext(booking.tierId);
+      //   return result;
+      // }
+
+            if (booking.status === 'pending') {
         assertTransition(booking.status, 'cancelled');
+        const cancelledAt = now().toISOString();
+        if (!(await repository.cancelPendingBooking(booking.reference, cancelledAt))) {
+          throw new DomainError('INVALID_TRANSITION', 'This booking can no longer be cancelled');
+        }
         await repository.releaseSeats(booking.tierId, booking.quantity);
-        const cancelled = { ...booking, status: 'cancelled', cancelledAt: now().toISOString() };
-        const result = toPublicBooking(await repository.updateBooking(cancelled));
+        const result = toPublicBooking({ ...booking, status: 'cancelled', cancelledAt });
         if (waitlistService) await waitlistService.offerNext(booking.tierId);
         return result;
       }
